@@ -53,6 +53,13 @@ class ObjectRef:
     def is_valid(self) -> bool:
         return self.colour is not None or self.shape is not None
 
+    def matches(self, colour: Optional[str], shape: Optional[str]) -> bool:
+        """True if this reference agrees with the query (None = any; shape "object" = any shape)."""
+        def _ok(query: Optional[str], mine: Optional[str]) -> bool:
+            return query is None or (mine is not None and query.lower() == mine.lower())
+        shape_ok = _ok(shape, self.shape) or (shape is not None and shape.lower() == "object")
+        return _ok(colour, self.colour) and shape_ok
+
     def __str__(self) -> str:
         parts = [p for p in [self.size, self.colour, self.shape] if p]
         return " ".join(parts) or self.raw_text or "<unknown>"
@@ -104,6 +111,9 @@ def _extract_object_ref(
     shapes:  List[str],
     size_words: List[str] = ("small", "large", "big", "tiny", "huge"),
 ) -> ObjectRef:
+    # drop punctuation glued to words ("cube." -> "cube")
+    tokens  = [tok.strip(".,;:!?\"'()") for tok in tokens]
+    tokens  = [tok for tok in tokens if tok]
     colour  = _find_first(tokens, colours)
     shape   = _find_first(tokens, shapes)
     size    = _find_first(tokens, list(size_words))

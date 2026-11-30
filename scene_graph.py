@@ -131,7 +131,12 @@ class SceneGraph:
         node = self.nodes.get(reference.id)
         if node is None:
             return None
-        neighbours = node.relations.get(relation, [])
+        # Edges are stored a→b meaning "a <relation> b", so the objects that
+        # stand in `relation` to the reference are those whose edge points at it.
+        neighbours = [
+            nid for nid, other in self.nodes.items()
+            if nid != reference.id and reference.id in other.relations.get(relation, [])
+        ]
         if not neighbours:
             return None
         # Return the closest neighbour along the relevant axis
