@@ -173,3 +173,7 @@ If you use this work, please cite:
   url={https://github.com/Punyajain-cmd/robolang-vla-manipulation}
 }
 ```
+
+## License
+
+MIT License, see [`LICENSE`](LICENSE). © 2026 Punya Malaiya Jain.
