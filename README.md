@@ -93,6 +93,12 @@ python pipeline.py --command "Move the blue block to the right of the green cube
 python train.py --config configs/train_config.yaml --dataset open_x_embodiment
 ```
 
+### Run the Unit Tests
+```bash
+pip install pytest
+python -m pytest --import-mode=importlib tests
+```
+
 ### Evaluate on Benchmarks
 ```bash
 python evaluation/evaluate.py --split test --num_episodes 100
