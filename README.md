@@ -60,8 +60,8 @@ NL Command
 
 ```bash
 # Clone the repo
-git clone https://github.com/your-org/robotic_nlp_manipulation.git
-cd robotic_nlp_manipulation
+git clone https://github.com/Punyajain-cmd/Unlocking-Intelligence-for-Robotics.git
+cd Unlocking-Intelligence-for-Robotics
 
 # Create virtual environment
 python -m venv venv
@@ -90,12 +90,12 @@ python pipeline.py --command "Move the blue block to the right of the green cube
 
 ### Train the VLA Model
 ```bash
-python train.py --config configs/train_config.yaml --dataset open_x_embodiment
+python train.py --config train_config.yaml --dataset path/to/episodes.jsonl
 ```
 
 ### Evaluate on Benchmarks
 ```bash
-python evaluation/evaluate.py --split test --num_episodes 100
+python evaluation/evaluate.py --num_episodes 100
 ```
 
 ---
@@ -103,7 +103,7 @@ python evaluation/evaluate.py --split test --num_episodes 100
 ## Project Structure
 
 ```
-robotic_nlp_manipulation/
+Unlocking-Intelligence-for-Robotics/
 ├── config.py                  # Global configuration & hyperparameters
 ├── pipeline.py                # End-to-end pipeline orchestrator
 ├── demo.py                    # 5+ command demonstration script
@@ -164,6 +164,6 @@ If you use this work, please cite:
 @software{robolang2025,
   title={RoboLang: Natural Language Guided Robotic Manipulation},
   year={2025},
-  url={https://github.com/your-org/robotic_nlp_manipulation}
+  url={https://github.com/Punyajain-cmd/Unlocking-Intelligence-for-Robotics}
 }
 ```
