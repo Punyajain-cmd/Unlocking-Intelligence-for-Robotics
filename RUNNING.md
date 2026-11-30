@@ -16,8 +16,8 @@
 
 ```bash
 # Clone the repo
-git clone https://github.com/Punyajain-cmd/Unlocking-Intelligence-for-Robotics
-cd Unlocking-Intelligence-for-Robotics
+git clone https://github.com/Punyajain-cmd/robolang-vla-manipulation
+cd robolang-vla-manipulation
 
 # Install dependencies (CPU-only — no GPU needed for the demo)
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
