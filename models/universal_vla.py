@@ -471,10 +471,36 @@ if _TORCH:
     def load_universal_checkpoint(
         model:  UniversalVLAModel,
         path:   str,
+        strict: bool = False,
     ) -> Tuple[int, Dict]:
-        ckpt = torch.load(path, map_location="cpu")
-        model.load_state_dict(ckpt["model"])
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        state = ckpt.get("model", ckpt)
+        missing, unexpected = model.load_state_dict(state, strict=strict)
+        if missing and not strict:
+            print(f"Checkpoint load: {len(missing)} missing, {len(unexpected)} unexpected keys (partial load).")
         return ckpt.get("epoch", 0), ckpt.get("metrics", {})
+
+
+    def infer_model_dims_from_checkpoint(path: str) -> Dict:
+        """Read hidden_dim / num_bins from saved weights when config is absent."""
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        state = ckpt.get("model", ckpt)
+        cfg = ckpt.get("model_cfg") or ckpt.get("config") or {}
+        if cfg:
+            return {
+                "hidden_dim": cfg.get("hidden_dim", 256),
+                "num_bins": cfg.get("num_bins", 128),
+                "num_heads": cfg.get("num_heads", 4),
+                "num_layers": cfg.get("num_layers", 2),
+            }
+        w = state.get("fusion_proj.0.weight")
+        if w is not None:
+            hidden = w.shape[0]
+        else:
+            hidden = 256
+        ah = state.get("action_heads.0.weight")
+        num_bins = ah.shape[0] if ah is not None else 128
+        return {"hidden_dim": hidden, "num_bins": num_bins, "num_heads": 4, "num_layers": 2}
 
 
 if __name__ == "__main__":

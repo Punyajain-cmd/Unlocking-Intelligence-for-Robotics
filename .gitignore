@@ -1,6 +1,49 @@
+# caches / bytecode
 __pycache__/
 *.py[cod]
 *.pyo
+.pytest_cache/
+.cache/
+
+# virtualenvs
 .venv/
 venv/
+
+# secrets
+.env
+.env.*
+secrets/
+
+# weights / checkpoints — keep the two already-tracked placeholder stubs
+*.pt
+*.pth
+*.npz
+*.npy
+*.safetensors
+*.ckpt
+checkpoints/**
+!checkpoints/best_model.pt
+!checkpoints/universal_vla_ep002.pt
+
+# logs / experiment runs / local artifacts
+*.log
+*_log.txt
+wandb/
 artifacts/
+calib_images/
+deploy/mm_cache/
+deploy/epidebug_inbox/
+deploy/last_*.json
+deploy/_user_manifest.yaml
+deploy/_bringup_manifest.yaml
+
+# banned webcam frame names (any path / extension)
+**/kf_000.*
+**/kf_001.*
+**/kf_002.*
+**/kf_003.*
+**/*kf_000.*
+**/*kf_001.*
+**/*kf_002.*
+**/*kf_003.*
+_retired_banned_names/

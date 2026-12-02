@@ -1,4 +1,5 @@
 train:
+  model_type: embodied_wam        # embodied_wam | universal_vla
   bert_model: bert-base-uncased
   visual_backbone: dinov2_small
   language_backbone: bert-base-uncased
@@ -7,6 +8,16 @@ train:
   num_transformer_layers: 6
   num_heads: 8
   dropout: 0.1
+  use_flow: true                  # pi0-style flow matching
+  use_wam: true                   # world-action joint prediction
+  use_thinking: true              # Gemini-style plan-before-act
+  action_horizon: 8               # action chunk length for 50 Hz control
+  num_object_slots: 8             # OA-WAM object slots
+  multimodal_sensors:             # tactile, lidar, thermal, proprio
+    lidar: true
+    tactile: true
+    thermal: true
+    proprio: true
   batch_size: 32
   num_epochs: 50
   learning_rate: 0.0001

@@ -17,3 +17,12 @@ from models.latency_optimizer import (
     StreamingInference, quantize_model_dynamic,
     quantize_model_fp16, warmup_model,
 )
+from models.multimodal_encoder import MultimodalFusion, ObjectSlotAttention
+from models.world_action import (
+    WorldActionHead, FlowActionHead, ThinkingReasoningHead, MotionTransferModule,
+)
+from models.embodied_wam_vla import (
+    EmbodiedWAMVLA,
+    save_embodied_checkpoint,
+    load_embodied_checkpoint,
+)

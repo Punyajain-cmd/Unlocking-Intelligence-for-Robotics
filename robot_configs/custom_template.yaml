@@ -1,0 +1,81 @@
+# Copy this file to describe ANY robot — 3 steps in CONNECT_YOUR_ROBOT.md
+#
+#   cp robot_configs/custom_template.yaml robot_configs/my_robot.yaml
+#   # edit joint names/limits, then:
+#   python robot_connect.py --robot my_robot --command "pick up the cup"
+
+name: MyRobot
+dof: 6
+control_mode: position
+description: "Your robot — edit joints below"
+gripper_joints:
+  - gripper_joint
+end_effectors:
+  - name: tool0
+    parent: link6
+    offset_xyz: [0, 0, 0.1]
+    offset_rpy: [0, 0, 0]
+joints:
+  - name: joint_1
+    type: revolute
+    parent: base_link
+    child: link_1
+    axis: [0, 0, 1]
+    limit: [-3.14, 3.14]
+    max_vel: 2.0
+    max_effort: 100.0
+    home_angle: 0.0
+  - name: joint_2
+    type: revolute
+    parent: link_1
+    child: link_2
+    axis: [0, 1, 0]
+    limit: [-2.0, 2.0]
+    max_vel: 2.0
+    max_effort: 100.0
+    home_angle: 0.0
+  - name: joint_3
+    type: revolute
+    parent: link_2
+    child: link_3
+    axis: [0, 1, 0]
+    limit: [-2.5, 2.5]
+    max_vel: 2.0
+    max_effort: 80.0
+    home_angle: 0.0
+  - name: joint_4
+    type: revolute
+    parent: link_3
+    child: link_4
+    axis: [0, 1, 0]
+    limit: [-3.14, 3.14]
+    max_vel: 3.0
+    max_effort: 50.0
+    home_angle: 0.0
+  - name: joint_5
+    type: revolute
+    parent: link_4
+    child: link_5
+    axis: [0, 0, 1]
+    limit: [-3.14, 3.14]
+    max_vel: 3.0
+    max_effort: 50.0
+    home_angle: 0.0
+  - name: joint_6
+    type: revolute
+    parent: link_5
+    child: link_6
+    axis: [0, 1, 0]
+    limit: [-3.14, 3.14]
+    max_vel: 3.0
+    max_effort: 30.0
+    home_angle: 0.0
+  - name: gripper_joint
+    type: prismatic
+    parent: link_6
+    child: gripper_link
+    axis: [0, 0, 1]
+    limit: [0.0, 0.08]
+    max_vel: 0.5
+    max_effort: 20.0
+    home_angle: 0.08

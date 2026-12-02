@@ -1,0 +1,13 @@
+/**:
+  ros__parameters:
+    input_topic: /robolang/joint_cmd
+    action_name: /joint_trajectory_controller/follow_joint_trajectory
+    segment_duration_s: 0.15
+    max_pending_goals: 1
+    joint_names:
+      - shoulder_pan_joint
+      - shoulder_lift_joint
+      - elbow_joint
+      - wrist_1_joint
+      - wrist_2_joint
+      - wrist_3_joint

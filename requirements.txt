@@ -5,6 +5,9 @@ transformers>=4.35.0
 tokenizers>=0.14.0
 accelerate>=0.24.0
 datasets>=2.14.0
+huggingface_hub>=0.20.0
+# Optional: pip install lerobot  (LeRobot v3 datasets)
+# Optional: pip install trackio  (training dashboards)
 
 # Vision
 opencv-python>=4.8.0

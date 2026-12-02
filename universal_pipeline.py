@@ -141,6 +141,8 @@ class UniversalPipeline:
         adapt:             bool  = True,
         max_traj_steps:    int   = 20,
         success_thresh_m:  float = 0.05,
+        use_embodied_wam:  bool  = True,
+        sensor_reading:    Optional[object] = None,
     ):
         # Robot
         if isinstance(robot_cfg, str):
@@ -167,6 +169,11 @@ class UniversalPipeline:
         # Language
         self.parser = CommandParser(use_bert=False)
 
+        # Must set before _init_model (it branches on this flag).
+        self.use_embodied_wam = use_embodied_wam
+        self._sensor_reading = sensor_reading
+        self.success_thresh = success_thresh_m
+
         # VLA model
         self.vla_model     = None
         self.vla_available = False
@@ -180,9 +187,61 @@ class UniversalPipeline:
             from sim2real.adaptation import Sim2RealAdapter
             self.s2r_adapter = Sim2RealAdapter(self.vla_model, use_tta=True)
 
-        self.success_thresh = success_thresh_m
-
     # ── initialise model ─────────────────────────────────────
+
+    @staticmethod
+    def _arch_from_checkpoint(model_path: Optional[str]) -> dict:
+        """Match EmbodiedWAMVLA / UniversalVLA dims to a checkpoint when present."""
+        defaults = dict(
+            hidden_dim=256, num_bins=128, max_dof=32,
+            num_heads=4, num_layers=2,
+            use_flow=True, use_wam=True, use_thinking=True,
+            use_temporal=True, use_bert=False, action_horizon=8,
+        )
+        if not model_path or not Path(model_path).exists() or not _TORCH:
+            return defaults
+        try:
+            ckpt = torch.load(model_path, map_location="cpu", weights_only=False)
+        except TypeError:
+            ckpt = torch.load(model_path, map_location="cpu")
+        except Exception:
+            return defaults
+
+        cfg = {}
+        if isinstance(ckpt, dict):
+            raw = ckpt.get("config") or ckpt.get("model_cfg") or {}
+            if isinstance(raw, dict):
+                cfg = raw
+            sd = ckpt.get("model") or ckpt.get("state_dict") or ckpt.get("model_state_dict")
+            if not isinstance(sd, dict):
+                sd = {k: v for k, v in ckpt.items() if hasattr(v, "shape")}
+        else:
+            sd = {}
+
+        arch = dict(defaults)
+        for k in defaults:
+            if k in cfg and cfg[k] is not None:
+                arch[k] = cfg[k]
+
+        # Infer from weights when config is missing / empty (smoke champion ckpts).
+        if isinstance(sd, dict) and sd:
+            if "visual_backbone.temporal.cls_token" in sd:
+                arch["hidden_dim"] = int(sd["visual_backbone.temporal.cls_token"].shape[-1])
+            if "gripper_head.weight" in sd:
+                arch["num_bins"] = int(sd["gripper_head.weight"].shape[0])
+            layer_ids = []
+            for key in sd:
+                if "temporal.transformer.layers." in key:
+                    try:
+                        layer_ids.append(int(key.split("temporal.transformer.layers.")[1].split(".")[0]))
+                    except Exception:
+                        pass
+            if layer_ids:
+                arch["num_layers"] = max(layer_ids) + 1
+            # Smoke / laptop champion recipes used 2 heads at hidden=128.
+            if "num_heads" not in cfg and arch["hidden_dim"] <= 128:
+                arch["num_heads"] = 2
+        return arch
 
     def _init_model(self, model_path: Optional[str]):
         try:
@@ -190,27 +249,56 @@ class UniversalPipeline:
                 UniversalVLAModel, RobotMorphologyEmbedding,
                 load_universal_checkpoint,
             )
-            self.vla_model = UniversalVLAModel(
-                hidden_dim   = 256,
-                num_bins     = 128,
-                max_dof      = 32,
-                num_heads    = 4,
-                num_layers   = 2,
-                use_flow     = True,
-                use_temporal = True,
-                use_bert     = False,
-            ).eval()
+
+            arch = self._arch_from_checkpoint(model_path)
+
+            if self.use_embodied_wam:
+                from models.embodied_wam_vla import (
+                    EmbodiedWAMVLA, load_embodied_checkpoint,
+                )
+                self.vla_model = EmbodiedWAMVLA(
+                    hidden_dim=arch["hidden_dim"],
+                    num_bins=arch["num_bins"],
+                    max_dof=arch["max_dof"],
+                    num_heads=arch["num_heads"],
+                    num_layers=arch["num_layers"],
+                    use_flow=arch["use_flow"],
+                    use_wam=arch["use_wam"],
+                    use_thinking=arch["use_thinking"],
+                    use_temporal=arch["use_temporal"],
+                    use_bert=arch["use_bert"],
+                    action_horizon=arch["action_horizon"],
+                ).eval()
+                loader = load_embodied_checkpoint
+            else:
+                self.vla_model = UniversalVLAModel(
+                    hidden_dim=arch["hidden_dim"],
+                    num_bins=arch["num_bins"],
+                    max_dof=arch["max_dof"],
+                    num_heads=arch["num_heads"],
+                    num_layers=arch["num_layers"],
+                    use_flow=arch["use_flow"],
+                    use_temporal=arch["use_temporal"],
+                    use_bert=arch["use_bert"],
+                ).eval()
+                loader = load_universal_checkpoint
 
             self._joint_feats = RobotMorphologyEmbedding.from_robot_config(
                 self.robot_cfg
             )
 
             if model_path and Path(model_path).exists():
-                ep, met = load_universal_checkpoint(self.vla_model, model_path)
-                print(f"Loaded checkpoint epoch={ep}  metrics={met}")
+                ep, met = loader(self.vla_model, model_path)
+                print(
+                    f"Loaded checkpoint epoch={ep}  metrics={met}  "
+                    f"arch(hidden={arch['hidden_dim']}, bins={arch['num_bins']}, "
+                    f"layers={arch['num_layers']}, heads={arch['num_heads']})"
+                )
 
             self.vla_available = True
         except Exception as e:
+            self.vla_model = None
+            self.vla_available = False
             warnings.warn(f"VLA model init failed ({e}); using rule-based fallback.")
 
     # ── factory ─────────────────────────────────────────────
@@ -236,10 +324,28 @@ class UniversalPipeline:
         frames : list of (H, W, 3) uint8 RGB images from the real scene.
         """
         if not _TORCH or self.s2r_adapter is None:
+            if verbose:
+                print("  Sim2Real: skipped (no adapter / torch)")
             return self
+        if not frames or len(frames) < 4:
+            raise ValueError(
+                f"adapt_to_environment needs >= 4 real frames, got {0 if not frames else len(frames)}"
+            )
         tensors = self._frames_to_tensor(frames)
-        if tensors is not None:
-            self.s2r_adapter.adapt_to_environment(tensors, verbose=verbose)
+        if tensors is None:
+            raise RuntimeError("Failed to convert calib frames to tensors")
+        if verbose:
+            print(
+                f"  Sim2Real: tensor batch {tuple(tensors.shape)} "
+                f"(resized to {self.video_cfg.resize_hw})"
+            )
+        stats = self.s2r_adapter.adapt_to_environment(tensors, verbose=verbose)
+        if verbose and isinstance(stats, dict):
+            print(
+                f"  Sim2Real: adapted=True  bn_layers={stats.get('bn_layers')}  "
+                f"tta_params={stats.get('tta_params')}  "
+                f"tta_loss={stats.get('tta_loss')}"
+            )
         return self
 
     # ── main run ─────────────────────────────────────────────
@@ -383,15 +489,23 @@ class UniversalPipeline:
             H, W = clip.shape[2], clip.shape[3]
             flow = torch.zeros(1, T, 2, H, W)
 
+        sensors = None
+        if self._sensor_reading is not None:
+            try:
+                sensors = self._sensor_reading.to_torch_dict()
+                sensors = {k: v for k, v in sensors.items() if k != "camera"}
+            except Exception:
+                sensors = None
+
         with torch.no_grad():
-            action, gripper = self.vla_model.predict(
-                clip.unsqueeze(0),        # (1, T, 3, H, W)
-                ids,
-                mask,
-                jf,
-                n_dof,
-                flow,
-            )
+            if hasattr(self.vla_model, "predict") and self.use_embodied_wam:
+                action, gripper, _ = self.vla_model.predict(
+                    clip.unsqueeze(0), ids, mask, jf, n_dof, flow, sensors,
+                )
+            else:
+                action, gripper = self.vla_model.predict(
+                    clip.unsqueeze(0), ids, mask, jf, n_dof, flow,
+                )
         return action[:n_dof], gripper
 
     def _tokenise_command(self, command: str, max_len: int = 32) -> "torch.Tensor":
@@ -445,37 +559,69 @@ class UniversalPipeline:
         trajectories:  List[TrajectoryPrediction],
     ) -> List[MotorCommand]:
         """
-        Convert normalised action + gripper → MotorCommand list.
+        Convert normalised action + gripper to MotorCommand list.
 
-        If we have object trajectories, optionally use the predicted
-        target position for higher accuracy.
+        Prefer VLA delta-cartesian. Only append an approach trajectory when
+        the predicted/tracked target is inside the robot workspace.
         """
         cmds = []
 
-        # Denormalise action to real joint deltas
         n_dof = len(self.robot_cfg.arm_joints)
-        action_norm = np.asarray(action_norm, dtype=np.float32)[:n_dof]
+        action_norm = np.asarray(action_norm, dtype=np.float32).reshape(-1)[:n_dof]
+        action_norm = np.clip(action_norm, -1.0, 1.0)
 
-        # Gripper command
-        g_width = gripper * 0.08   # scale to metres
+        g_width = float(np.clip(gripper, 0.0, 1.0)) * 0.08
 
-        # Build 7-DOF action vector expected by action_to_command
+        max_delta_m = 0.05
         action_7 = np.zeros(7, dtype=np.float32)
-        action_7[:min(n_dof, 3)] = action_norm[:min(n_dof, 3)] * 0.05   # scale to metres
-        action_7[6] = gripper   # gripper
+        action_7[: min(n_dof, 3)] = action_norm[: min(n_dof, 3)] * max_delta_m
+        action_7[6] = float(np.clip(gripper, 0.0, 1.0))
 
         cmd = self.adapter.action_to_command(action_7, action_type="delta_cartesian")
         cmd.gripper_width = g_width
         cmds.append(cmd)
 
-        # If a pick-and-place is detected and we have a target trajectory,
-        # also generate the full approach trajectory.
-        if parsed and parsed.is_valid and trajectories:
-            target_pred = trajectories[0].final_position
-            approach_cmds = self.adapter.move_to_cartesian(target_pred, n_steps=10)
-            cmds.extend(approach_cmds)
+        target = self._select_approach_target(parsed, tracks, trajectories)
+        if target is not None:
+            approach_cmds = self.adapter.move_to_cartesian(target, n_steps=10)
+            moved = [
+                c for c in approach_cmds
+                if np.linalg.norm(c.joint_positions - cmds[0].joint_positions) > 1e-4
+            ]
+            cmds.extend(moved if moved else approach_cmds[:1])
 
         return cmds
+
+    def _select_approach_target(
+        self,
+        parsed: ParsedCommand,
+        tracks: List[KalmanTrack],
+        trajectories: List[TrajectoryPrediction],
+    ):
+        """Pick a Cartesian approach target only if it looks physically plausible."""
+        if not (parsed and getattr(parsed, "is_valid", False)):
+            return None
+
+        candidates = []
+        for t in tracks or []:
+            pos = getattr(t, "position", None) or getattr(t, "pos", None)
+            if pos is None and hasattr(t, "state"):
+                try:
+                    pos = tuple(t.state[:3])
+                except Exception:
+                    pos = None
+            if pos is not None:
+                candidates.append(tuple(float(v) for v in pos[:3]))
+        for tr in trajectories or []:
+            fp = getattr(tr, "final_position", None)
+            if fp is not None:
+                candidates.append(tuple(float(v) for v in fp[:3]))
+
+        for xyz in candidates:
+            if self.adapter._workspace_ok(xyz):
+                return xyz
+        return None
+
 
     # ── utility ──────────────────────────────────────────────
 
@@ -484,9 +630,27 @@ class UniversalPipeline:
     ) -> Optional["torch.Tensor"]:
         if not _TORCH or not frames:
             return None
+        try:
+            import cv2
+        except ImportError:
+            cv2 = None
+        th, tw = self.video_cfg.resize_hw
         imgs = []
         for f in frames:
-            img = f.astype(np.float32) / 255.0
+            arr = f
+            if arr.ndim == 2:
+                arr = np.stack([arr, arr, arr], axis=-1)
+            if arr.shape[-1] == 4:
+                arr = arr[..., :3]
+            if (arr.shape[0], arr.shape[1]) != (th, tw):
+                if cv2 is None:
+                    # Nearest-neighbor fallback without cv2
+                    ys = (np.linspace(0, arr.shape[0] - 1, th)).astype(np.int32)
+                    xs = (np.linspace(0, arr.shape[1] - 1, tw)).astype(np.int32)
+                    arr = arr[ys][:, xs]
+                else:
+                    arr = cv2.resize(arr, (tw, th), interpolation=cv2.INTER_AREA)
+            img = arr.astype(np.float32) / 255.0
             imgs.append(torch.tensor(img, dtype=torch.float32).permute(2, 0, 1))
         return torch.stack(imgs)
 

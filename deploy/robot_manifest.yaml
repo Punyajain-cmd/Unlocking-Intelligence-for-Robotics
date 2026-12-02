@@ -1,0 +1,36 @@
+# Robot deployment manifest — edit once per robot platform
+# All inference runs locally on the robot computer (no cloud).
+
+robot: ur5
+mode: mock          # mock | live | ros2
+target_fps: 30
+control_hz: 50
+proprio_dim: 7
+
+sensors:
+  camera: true
+  lidar: true
+  tactile: true
+  thermal: false
+  proprio: true
+
+# Camera settings (live mode)
+camera_id: 0
+image_size: [224, 224]
+
+# Model
+model:
+  type: embodied_wam   # embodied_wam | universal_vla | openpi
+  checkpoint: checkpoints/champion/embodied_champion_best.pt
+  openpi_checkpoint: null
+  openpi_hf_repo: null
+  use_flow: true
+  use_wam: true
+  action_horizon: 8
+  quantize: auto       # auto | int8 | fp16 | none
+
+# Latency targets
+latency:
+  max_infer_ms: 20
+  action_chunking: true
+  speculative_exec: true
