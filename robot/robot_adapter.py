@@ -161,6 +161,12 @@ class RobotAdapter:
         This is the primary API for an arm: pass (x, y, z) where you want
         the end-effector to go, get back joint angles to send to the robot.
         """
+        if not self._workspace_ok(target_xyz):
+            warnings.warn(
+                f"Cartesian target {target_xyz} outside workspace; holding current joints."
+            )
+            return self._make_cmd(self._q_current)
+
         q0 = q_init if q_init is not None else self._q_current
         q  = self.kinematics.joints_for_target(target_xyz, target_R, q0)
         q  = self._safe_clamp(q)
@@ -350,13 +356,46 @@ class RobotAdapter:
     def cfg(self, v):
         self.__dict__["cfg"] = v
 
-    def _safe_clamp(self, q: np.ndarray) -> np.ndarray:
-        """Clamp to joint limits and max velocity."""
-        N     = len(self.cfg.active_joints)
-        q     = np.asarray(q, dtype=np.float32)[:N]
-        limits = self.cfg.joint_limits[:len(q)]
-        q     = np.clip(q, limits[:, 0], limits[:, 1])
-        return q
+    def _workspace_ok(self, xyz) -> bool:
+        """Cheap reachable-volume gate for tabletop arms (metres)."""
+        try:
+            x, y, z = float(xyz[0]), float(xyz[1]), float(xyz[2])
+        except Exception:
+            return False
+        r_xy = (x * x + y * y) ** 0.5
+        if z < 0.05 or z > 1.5:
+            return False
+        if r_xy < 0.05 or r_xy > 1.2:
+            return False
+        return True
+
+    def _safe_clamp(
+        self,
+        q: np.ndarray,
+        *,
+        margin_frac: float = 0.02,
+        max_step_rad: float = 0.35,
+    ) -> np.ndarray:
+        """Clamp to joint limits (with margin) and rate-limit vs current pose."""
+        N = len(self.cfg.active_joints)
+        q = np.asarray(q, dtype=np.float32).reshape(-1)[:N]
+        if len(q) < N:
+            q = np.pad(q, (0, N - len(q)))
+        limits = self.cfg.joint_limits[:N]
+        lo = limits[:, 0]
+        hi = limits[:, 1]
+        span = np.maximum(hi - lo, 1e-6)
+        margin = margin_frac * span
+        q = np.clip(q, lo + margin, hi - margin)
+
+        q_cur = np.asarray(self._q_current, dtype=np.float32).reshape(-1)
+        if len(q_cur) < N:
+            q_cur = np.pad(q_cur, (0, N - len(q_cur)))
+        q_cur = q_cur[:N]
+        dq = np.clip(q - q_cur, -max_step_rad, max_step_rad)
+        q = q_cur + dq
+        q = np.clip(q, lo + margin, hi - margin)
+        return q.astype(np.float32)
 
     def _make_cmd(self, q: np.ndarray) -> MotorCommand:
         N = len(self.cfg.active_joints)

@@ -1,0 +1,14 @@
+/**:
+  ros__parameters:
+    input_topic: /robolang/joint_cmd
+    trajectory_topic: /joint_trajectory_controller/joint_trajectory
+    position_topic: /forward_position_controller/commands
+    output_mode: trajectory
+    trajectory_time_s: 0.1
+    joint_names:
+      - shoulder_pan_joint
+      - shoulder_lift_joint
+      - elbow_joint
+      - wrist_1_joint
+      - wrist_2_joint
+      - wrist_3_joint

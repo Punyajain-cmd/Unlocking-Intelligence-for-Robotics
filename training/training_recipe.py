@@ -58,22 +58,28 @@ if _TORCH:
         """
 
         # Architecture
+        model_type:   str   = "embodied_wam"  # embodied_wam | universal_vla
         hidden_dim:   int   = 256
         num_bins:     int   = 128
         max_dof:      int   = 32
         num_heads:    int   = 4
         num_layers:   int   = 4
         dropout:      float = 0.1
-        use_flow:     bool  = False     # optical flow (slower, marginally better)
+        use_flow:     bool  = True      # optical flow + pi0 flow-matching actions
+        use_wam:      bool  = True      # world-action joint head
+        use_thinking: bool  = True      # plan-before-act head
+        action_horizon: int = 8
         use_temporal: bool  = True
         use_bert:     bool  = False
         pretrained:   bool  = True      # use timm pretrained backbone
         backbone:     str   = "efficientnet_b0"
 
         # Dataset
-        dataset_type: str   = "synthetic"   # "synthetic" | "bridgev2" | "openx" | "mixed"
+        dataset_type: str   = "synthetic"   # synthetic | bridgev2 | openx | mixed | champion | hf_stream
         data_dir:     Optional[str] = None
         n_episodes:   int   = 2000
+        max_per_hf:   int   = 3000
+        synthetic_ratio: float = 0.35
         clip_len:     int   = 8
         img_size:     int   = 224
         robots:       List[str] = field(default_factory=lambda: [
@@ -258,19 +264,35 @@ if _TORCH:
         If cfg.pretrained=True: uses timm EfficientNet (better transfer)
         Else: uses random-init CNN (always works, no timm needed)
         """
-        from models.universal_vla import UniversalVLAModel
-
-        model = UniversalVLAModel(
-            hidden_dim   = cfg.hidden_dim,
-            num_bins     = cfg.num_bins,
-            max_dof      = cfg.max_dof,
-            num_heads    = cfg.num_heads,
-            num_layers   = cfg.num_layers,
-            dropout      = cfg.dropout,
-            use_flow     = cfg.use_flow,
-            use_temporal = cfg.use_temporal,
-            use_bert     = cfg.use_bert,
-        )
+        if getattr(cfg, "model_type", "universal_vla") == "embodied_wam":
+            from models.embodied_wam_vla import EmbodiedWAMVLA
+            model = EmbodiedWAMVLA(
+                hidden_dim=cfg.hidden_dim,
+                num_bins=cfg.num_bins,
+                max_dof=cfg.max_dof,
+                num_heads=cfg.num_heads,
+                num_layers=cfg.num_layers,
+                dropout=cfg.dropout,
+                use_flow=getattr(cfg, "use_flow", True),
+                use_wam=getattr(cfg, "use_wam", True),
+                use_thinking=getattr(cfg, "use_thinking", True),
+                use_temporal=cfg.use_temporal,
+                use_bert=cfg.use_bert,
+                action_horizon=getattr(cfg, "action_horizon", 8),
+            )
+        else:
+            from models.universal_vla import UniversalVLAModel
+            model = UniversalVLAModel(
+                hidden_dim=cfg.hidden_dim,
+                num_bins=cfg.num_bins,
+                max_dof=cfg.max_dof,
+                num_heads=cfg.num_heads,
+                num_layers=cfg.num_layers,
+                dropout=cfg.dropout,
+                use_flow=cfg.use_flow,
+                use_temporal=cfg.use_temporal,
+                use_bert=cfg.use_bert,
+            )
 
         # Optionally swap in pretrained backbone
         if cfg.pretrained:

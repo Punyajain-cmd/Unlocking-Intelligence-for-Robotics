@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robolang"
+version = "0.2.0"
+description = "RoboLang Embodied WAM VLA — modular multi-robot Vision-Language-Action stack"
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+# licence field omitted pending Punya's decision; do not assume MIT
+authors = [{ name = "Punya Malaiya Jain" }]
+keywords = ["robotics", "vla", "wam", "sim2real", "ros2"]
+dependencies = [
+  "torch>=2.0.0",
+  "torchvision>=0.15.0",
+  "transformers>=4.35.0",
+  "timm>=0.9.0",
+  "opencv-python>=4.8.0",
+  "numpy>=1.24.0",
+  "scipy>=1.11.0",
+  "Pillow>=10.0.0",
+  "nltk>=3.8.0",
+  "sentence-transformers>=2.2.0",
+  "pyyaml>=6.0",
+  "tqdm>=4.66.0",
+  "einops>=0.7.0",
+  "ikpy>=3.3.0",
+]
+
+[project.optional-dependencies]
+train = ["datasets>=2.14.0", "huggingface_hub>=0.20.0", "accelerate>=0.24.0", "wandb>=0.16.0"]
+sim = ["pybullet>=3.2.5"]
+dev = ["pytest>=7.4.0", "pytest-cov>=4.1.0", "rich>=13.5.0"]
+ros2 = []  # install via apt/rosdep on Linux; see scripts/setup_ros2_wsl.sh
+
+[project.scripts]
+robolang-bringup = "bringup:main"
+robolang-verify = "scripts.verify_package:main"
+
+[tool.setuptools]
+py-modules = ["bringup", "demo", "inference", "universal_pipeline", "config"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["deploy*", "robot*", "models*", "sim2real*", "sensors*", "integrations*", "vla*", "vision*", "language*", "action*", "training*", "evaluation*"]
+exclude = ["tests*", "checkpoints*", "calib_images*", ".venv*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+pythonpath = ["."]
+addopts = "-q --import-mode=importlib"

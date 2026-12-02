@@ -1,0 +1,29 @@
+# ROS 2 sensor + command topics — edit to match your robot stack
+
+robot: ur5
+mode: ros2
+target_fps: 30
+control_hz: 50
+proprio_dim: 7
+
+sensors:
+  camera: true
+  lidar: true
+  tactile: true
+  thermal: false
+  proprio: true
+
+ros2:
+  topics:
+    camera: /camera/color/image_raw
+    lidar: /scan
+    tactile: /tactile/forces
+    thermal: /thermal/image
+    joint_states: /joint_states
+    joint_cmd: /robolang/joint_cmd
+
+model:
+  type: embodied_wam
+  checkpoint: checkpoints/champion/embodied_champion_best.pt
+  openpi_checkpoint: null
+  openpi_hf_repo: null

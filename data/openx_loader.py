@@ -753,6 +753,16 @@ if _TORCH:
                 img_size    = img_size,
                 domain_rand = domain_rand,
             )
+        elif dataset_type in ("champion", "hf_stream"):
+            from data.hf_mega_dataset import ChampionMegaDataset
+            ds = ChampionMegaDataset(
+                clip_len=clip_len,
+                img_size=img_size,
+                n_episodes=n_episodes,
+                max_per_hf=kwargs.get("max_per_hf", 3000),
+                synthetic_ratio=kwargs.get("synthetic_ratio", 0.35),
+                domain_rand=domain_rand,
+            )
         else:
             raise ValueError(f"Unknown dataset_type: {dataset_type!r}")
 

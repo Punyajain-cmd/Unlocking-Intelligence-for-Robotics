@@ -16,8 +16,8 @@
 
 ```bash
 # Clone the repo
-git clone https://github.com/Punyajain-cmd/robolang-vla-manipulation
-cd robolang-vla-manipulation
+git clone https://github.com/Punyajain-cmd/Unlocking-Intelligence-for-Robotics
+cd Unlocking-Intelligence-for-Robotics
 
 # Install dependencies (CPU-only — no GPU needed for the demo)
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
@@ -360,3 +360,43 @@ python train_universal.py \
 | `ur5` | 6 | Universal Robots UR5 |
 | `franka_panda` | 7 | Franka Emika Panda |
 | `shadow_hand` | 23 | Shadow Dexterous Hand |
+
+## Sim2real calibration (real camera)
+
+Capture workspace frames, then adapt before inference:
+
+powershell
+python scripts/capture_calib.py --n 24 --camera 0
+python inference.py --robot ur5 --adapt --calib-dir .\calib_images 
+  --model-path checkpoints\champion\embodied_champion_best.pt 
+  --command "Pick up the red cube." --verbose
+
+
+--adapt with an empty/missing --calib-dir now fails instead of silently using mock frames. If you omit --calib-dir but ./calib_images exists, that folder is used automatically.
+
+
+---
+
+## 5. Modular multi-robot bringup (on-robot PC)
+
+Deploy the repo on the robot computer (or this laptop with mock sensors), then:
+
+```powershell
+$env:PYTHONUTF8 = "1"
+python scripts/verify_package.py
+python bringup.py multi-smoke
+python bringup.py boot --robot ur5
+python bringup.py run --robot franka_panda --command "Pick up the red cube." --ticks 30 --verbose
+```
+
+Phases: **discover → analyze → calibrate → control**. Reports land in `deploy/last_*.json`.
+
+Preferred checkpoint on this laptop: `checkpoints/champion_laptop/embodied_champion_best.pt`.
+
+### ROS 2 via WSL (optional)
+
+1. Install Ubuntu on WSL yourself (`wsl --install -d Ubuntu`).
+2. Inside WSL install ROS 2 Humble desktop.
+3. From Windows: `powershell -ExecutionPolicy Bypass -File scripts/setup_ros2_wsl.ps1`
+
+Living status: [PROJECT_STATUS.md](PROJECT_STATUS.md).

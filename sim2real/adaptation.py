@@ -396,13 +396,26 @@ if _TORCH:
             Runs BN update + optional TTA on a batch of real frames.
 
             real_frames : (B, 3, H, W)  unlabelled frames from the real world.
+            Returns a small stats dict for logging / CI.
             """
+            if real_frames is None or real_frames.numel() == 0:
+                raise ValueError("adapt_to_environment received empty real_frames")
+            if real_frames.dim() == 3:
+                real_frames = real_frames.unsqueeze(0)
             self.bn_upd.update(real_frames, n_passes=4)
+            loss = 0.0
             if self.tta is not None:
                 loss = self.tta.adapt(real_frames)
                 if verbose:
-                    print(f"TTA adaptation loss: {loss:.4f}")
+                    print(f"  TTA adaptation loss: {loss:.4f}")
             self._adapted = True
+            return {
+                "bn_layers": self.bn_upd.num_bn_layers,
+                "tta_params": (self.tta.num_adapt_params if self.tta is not None else 0),
+                "tta_loss": float(loss),
+                "batch": tuple(real_frames.shape),
+                "adapted": True,
+            }
 
         def update_ema(self):
             """Call after each training/rollout gradient step."""

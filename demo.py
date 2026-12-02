@@ -29,6 +29,14 @@ import numpy as np
 
 warnings.filterwarnings("ignore")
 
+# Windows consoles default to cp1252; force UTF-8 so ✓/✗ prints don't crash.
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 from pipeline import RoboLangPipeline, PipelineResult
 from evaluation.metrics import MetricsAccumulator, EpisodeResult, ErrorCategory
 
@@ -48,7 +56,7 @@ RED    = lambda t: _colour(t, "31")
 YELLOW = lambda t: _colour(t, "33")
 CYAN   = lambda t: _colour(t, "36")
 BOLD   = lambda t: _colour(t, "1")
-BAR    = "═" * 68
+BAR    = "=" * 68
 
 
 # ──────────────────────────────────────────────────────────
