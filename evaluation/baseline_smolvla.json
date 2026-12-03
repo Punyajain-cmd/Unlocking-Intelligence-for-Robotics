@@ -1,0 +1,226 @@
+{
+ "meta": {
+  "date": "2026-12-02",
+  "runtime_sec": 2058,
+  "splits": "train_general_v2.load_cache: val_id = last 15% episodes of each of 13 train repos (cap 20/repo, rng 123); val_ood = all clips of held-out repos xarm_lift_medium/jaco_play/toto (cap 60/repo)",
+  "n_samples": {
+   "id": 231,
+   "ood": 180
+  },
+  "target": "action at the clip's last frame, RoboLang normalised: clip(2*(a-p1)/(p99-p1)-1,-1,1) per dim (p1/p99 over the first 4000 rows of data file-000)",
+  "metrics": {
+   "mae": "mean |pred-target| over the sample's n_dof dims (<=14) in [-1,1] space",
+   "mae6": "same, first min(6,n_dof) dims only (SmolVLA pretrain action space is 6-D SO-100)",
+   "bin_acc": "fraction of dims within +-1 of 64 uniform bins (v2 training metric)",
+   "grip_acc_v2style": "|bin(pred_grip)-bin(target_grip)|<=2 of 64 bins, repos with 2<action_dim<=32",
+   "grip_open_closed_acc": "(pred_grip>0.5)==(target_grip>0.5), repos with 2<action_dim<=32 (excludes pusht 2-D and unitree_h1 40-D); gripper = last raw action dim"
+  },
+  "smolvla_protocol": "lerobot/smolvla_base (450M) zero-shot, lerobot==0.7.0, CPU fp32, 10 flow steps, fixed noise seed per sample. Inputs: primary RGB camera as observation.images.camera1 (other 2 camera slots dropped, empty_cameras=0), observation.state MEAN_STD-normalised with the target dataset's meta/stats.json and zero-padded to 32, task string + newline. Output: first step of the 50-step chunk; first raw_dim of 32 padded dims unnormalised with target dataset action mean/std, then mapped to RoboLang [-1,1] space. No fine-tuning.",
+  "v2_protocol": "checkpoints/champion_general_v2/embodied_champion_best.pt, 4x96px clip + char tokenised instruction, no joint state (joint features zeros, as in training); argmax of 64-bin action logits.",
+  "caveats": [
+   "SmolVLA base was pretrained only on SO-100 community data (6-D joint-position actions, 3 cameras); none of the 16 eval datasets/embodiments; zero-shot here is OOD for SmolVLA on BOTH splits.",
+   "v2 has seen the 13 ID repos (other episodes) during training; ID is in-distribution only for v2.",
+   "Action spaces differ per dataset (EEF deltas, joint targets, 2-D pusht, 14-D bimanual). SmolVLA dims beyond 6 were never supervised in pretraining (padding).",
+   "Normalisation transfer: SmolVLA output is de-normalised with each target dataset's mean/std, i.e. assumes the policy's normalised action space is semantically aligned, which it is not across embodiments.",
+   "v2 sees 96px frames; SmolVLA gets the native-resolution frame of the same timestep downscaled to <=256px long side (its pretrain input res; SmolVLA then pads/resizes to 512) plus a 96px-cache-frame ablation.",
+   "Single sample of flow-matching noise; one primary camera; gripper defined as last raw action dim (dataset dependent semantics)."
+  ]
+ },
+ "results": {
+  "robolang_v2": {
+   "val_id": {
+    "n": 231,
+    "mae": 0.4839,
+    "mae6": 0.4425,
+    "bin_acc": 0.1243,
+    "grip_acc_v2style": 0.005,
+    "grip_open_closed_acc": 0.5377,
+    "per_repo_mae": {
+     "aloha_sim_insertion_human": 0.6044,
+     "aloha_sim_transfer_cube_human": 0.6605,
+     "austin_sirius_dataset": 0.6503,
+     "berkeley_autolab_ur5": 0.3421,
+     "cmu_franka_exploration_dataset": 0.6341,
+     "droid_100": 0.409,
+     "fmb": 0.3995,
+     "nyu_franka_play_dataset": 0.3974,
+     "pusht": 0.4427,
+     "stanford_kuka_multimodal_dataset": 0.6236,
+     "taco_play": 0.4019,
+     "unitreeh1_fold_clothes": 0.3957,
+     "utaustin_mutex": 0.4299
+    }
+   },
+   "val_ood": {
+    "n": 180,
+    "mae": 0.6263,
+    "mae6": 0.5844,
+    "bin_acc": 0.1004,
+    "grip_acc_v2style": 0.0111,
+    "grip_open_closed_acc": 0.7222,
+    "per_repo_mae": {
+     "jaco_play": 0.7254,
+     "toto": 0.5031,
+     "xarm_lift_medium": 0.6502
+    }
+   },
+   "sec": 250.7
+  },
+  "smolvla_base_zeroshot_native": {
+   "val_id": {
+    "n": 231,
+    "mae": 0.3828,
+    "mae6": 0.3197,
+    "bin_acc": 0.1756,
+    "grip_acc_v2style": 0.1106,
+    "grip_open_closed_acc": 0.6382,
+    "per_repo_mae": {
+     "aloha_sim_insertion_human": 0.5189,
+     "aloha_sim_transfer_cube_human": 0.2907,
+     "austin_sirius_dataset": 0.4821,
+     "berkeley_autolab_ur5": 0.4319,
+     "cmu_franka_exploration_dataset": 0.2456,
+     "droid_100": 0.4275,
+     "fmb": 0.3611,
+     "nyu_franka_play_dataset": 0.3857,
+     "pusht": 0.0637,
+     "stanford_kuka_multimodal_dataset": 0.3587,
+     "taco_play": 0.5283,
+     "unitreeh1_fold_clothes": 0.367,
+     "utaustin_mutex": 0.4865
+    }
+   },
+   "val_ood": {
+    "n": 180,
+    "mae": 0.5594,
+    "mae6": 0.5564,
+    "bin_acc": 0.2252,
+    "grip_acc_v2style": 0.3944,
+    "grip_open_closed_acc": 0.7444,
+    "per_repo_mae": {
+     "jaco_play": 0.4006,
+     "toto": 0.5079,
+     "xarm_lift_medium": 0.7697
+    }
+   },
+   "sec": 588.8
+  },
+  "zero_action": {
+   "val_id": {
+    "n": 231,
+    "mae": 0.4613,
+    "mae6": 0.4058,
+    "bin_acc": 0.1212,
+    "grip_acc_v2style": 0.0101,
+    "grip_open_closed_acc": 0.5377,
+    "per_repo_mae": {
+     "aloha_sim_insertion_human": 0.5529,
+     "aloha_sim_transfer_cube_human": 0.6057,
+     "austin_sirius_dataset": 0.6646,
+     "berkeley_autolab_ur5": 0.3139,
+     "cmu_franka_exploration_dataset": 0.5978,
+     "droid_100": 0.3211,
+     "fmb": 0.3839,
+     "nyu_franka_play_dataset": 0.3432,
+     "pusht": 0.4198,
+     "stanford_kuka_multimodal_dataset": 0.7135,
+     "taco_play": 0.3875,
+     "unitreeh1_fold_clothes": 0.364,
+     "utaustin_mutex": 0.4057
+    }
+   },
+   "val_ood": {
+    "n": 180,
+    "mae": 0.634,
+    "mae6": 0.5934,
+    "bin_acc": 0.0855,
+    "grip_acc_v2style": 0.0111,
+    "grip_open_closed_acc": 0.7222,
+    "per_repo_mae": {
+     "jaco_play": 0.7445,
+     "toto": 0.5236,
+     "xarm_lift_medium": 0.6341
+    }
+   },
+   "sec": 0.0
+  },
+  "per_repo_mean_oracle": {
+   "val_id": {
+    "n": 231,
+    "mae": 0.347,
+    "mae6": 0.2879,
+    "bin_acc": 0.2347,
+    "grip_acc_v2style": 0.1508,
+    "grip_open_closed_acc": 0.6482,
+    "per_repo_mae": {
+     "aloha_sim_insertion_human": 0.6236,
+     "aloha_sim_transfer_cube_human": 0.4197,
+     "austin_sirius_dataset": 0.3822,
+     "berkeley_autolab_ur5": 0.2915,
+     "cmu_franka_exploration_dataset": 0.1288,
+     "droid_100": 0.2728,
+     "fmb": 0.2794,
+     "nyu_franka_play_dataset": 0.3383,
+     "pusht": 0.4175,
+     "stanford_kuka_multimodal_dataset": 0.2849,
+     "taco_play": 0.3655,
+     "unitreeh1_fold_clothes": 0.2852,
+     "utaustin_mutex": 0.378
+    }
+   },
+   "val_ood": {
+    "n": 180,
+    "mae": 0.4035,
+    "mae6": 0.3832,
+    "bin_acc": 0.2315,
+    "grip_acc_v2style": 0.3444,
+    "grip_open_closed_acc": 0.7222,
+    "per_repo_mae": {
+     "jaco_play": 0.3197,
+     "toto": 0.2769,
+     "xarm_lift_medium": 0.6138
+    }
+   },
+   "sec": 0.0
+  },
+  "smolvla_base_zeroshot_96px": {
+   "val_id": {
+    "n": 231,
+    "mae": 0.384,
+    "mae6": 0.3217,
+    "bin_acc": 0.1818,
+    "grip_acc_v2style": 0.1106,
+    "grip_open_closed_acc": 0.6382,
+    "per_repo_mae": {
+     "aloha_sim_insertion_human": 0.5215,
+     "aloha_sim_transfer_cube_human": 0.2911,
+     "austin_sirius_dataset": 0.4811,
+     "berkeley_autolab_ur5": 0.4318,
+     "cmu_franka_exploration_dataset": 0.2545,
+     "droid_100": 0.4293,
+     "fmb": 0.3637,
+     "nyu_franka_play_dataset": 0.3871,
+     "pusht": 0.0633,
+     "stanford_kuka_multimodal_dataset": 0.3558,
+     "taco_play": 0.5324,
+     "unitreeh1_fold_clothes": 0.3711,
+     "utaustin_mutex": 0.4867
+    }
+   },
+   "val_ood": {
+    "n": 180,
+    "mae": 0.561,
+    "mae6": 0.5584,
+    "bin_acc": 0.228,
+    "grip_acc_v2style": 0.3944,
+    "grip_open_closed_acc": 0.7444,
+    "per_repo_mae": {
+     "jaco_play": 0.4022,
+     "toto": 0.5121,
+     "xarm_lift_medium": 0.7686
+    }
+   },
+   "sec": 1218.5
+  }
+ }
+}
